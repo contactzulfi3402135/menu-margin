@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MenuMargin — which dishes earn their place</title>
+<style>
+:root{
+  --forest:#14342B; --forest-2:#1C463A; --butter:#F2C94C; --paper:#F5F1E6;
+  --tomato:#E4572E; --muted:#B9CFC2; --line:#2E5A4C; --ink-on-butter:#2A2105;
+  --body:"Trebuchet MS",Verdana,Geneva,sans-serif;
+  --dish:Georgia,"Times New Roman",serif;
+  --ease:cubic-bezier(.23,1,.32,1);
+}
+*{box-sizing:border-box}
+html,body{overflow-x:clip}
+body{margin:0;background:var(--forest);color:var(--paper);font-family:var(--body);line-height:1.5}
+button,input{font:inherit}
+button{cursor:pointer}
+button:active{transform:scale(.97)}
+:focus-visible{outline:3px solid var(--butter);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 20px 52px}
+header{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between}
+h1{font-size:clamp(32px,5vw,52px);line-height:1.08;margin:0;max-width:16ch;overflow-wrap:break-word;min-width:0}
+.sub{color:var(--muted);max-width:56ch;margin:10px 0 0}
+.tag{display:inline-block;background:var(--butter);color:var(--ink-on-butter);font-weight:700;
+  padding:6px 12px;border-radius:999px;font-size:13px}
+.grid{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,6fr);gap:22px;margin-top:24px;align-items:start}
+h2{font-size:22px;margin:0 0 4px}
+.hint{color:var(--muted);font-size:14px;margin:0 0 14px}
+.dish{border-top:1px solid var(--line);padding:14px 2px}
+.dish:last-child{border-bottom:1px solid var(--line)}
+.dish .top{display:flex;justify-content:space-between;gap:14px;align-items:baseline;flex-wrap:wrap}
+.dish .name{font-family:var(--dish);font-style:italic;font-size:20px}
+.dish .figures{font-variant-numeric:tabular-nums;font-size:14px;color:var(--muted);text-align:right}
+.dish .figures b{color:var(--butter);font-size:17px}
+.sliders{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:8px}
+label{font-size:13px;color:var(--muted);display:grid;gap:4px}
+label .val{color:var(--paper);font-weight:700;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--butter);padding:6px 0}
+.quad{background:var(--forest-2);border:1px solid var(--line);border-radius:14px;padding:18px}
+svg.chart{width:100%;height:auto;display:block}
+.axis-lab{fill:var(--muted);font-size:12px;font-family:var(--body)}
+.quad-lab{fill:var(--paper);font-size:14px;font-weight:700;font-family:var(--body)}
+.quad-sub{fill:var(--muted);font-size:11px;font-family:var(--body)}
+.dot{transition:transform .45s var(--ease)}
+.dot circle{fill:var(--butter);stroke:var(--forest);stroke-width:2}
+.dot.dog circle{fill:var(--tomato)}
+.dot text{fill:var(--paper);font-size:11px;font-family:var(--body)}
+.summary{margin-top:16px;background:var(--butter);color:var(--ink-on-butter);border-radius:12px;padding:16px 18px}
+.summary b{display:block;font-size:17px;margin-bottom:4px}
+.summary p{margin:0;font-size:15px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:12px}
+footer{margin-top:26px;color:var(--muted);font-size:14px;display:flex;gap:14px;flex-wrap:wrap;justify-content:space-between}
+@media (max-width:880px){
+  .grid{grid-template-columns:minmax(0,1fr)}
+  .sliders{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Which dishes earn their place on the menu?</h1>
+      <p class="sub">MenuMargin plots every dish by how often it sells and how much it keeps. Drag a price or a food cost and watch the dish move between Stars, Plowhorses, Puzzles and Dogs.</p>
+    </div>
+    <span class="tag">Concept demo — simulated data</span>
+  </header>
+
+  <main class="grid">
+    <section aria-labelledby="dishes-h">
+      <h2 id="dishes-h">This week&rsquo;s menu</h2>
+      <p class="hint">Units sold are last week&rsquo;s till count. Margin is price minus food cost, before labour.</p>
+      <div id="dishes"></div>
+    </section>
+
+    <section aria-labelledby="chart-h">
+      <div class="quad">
+        <h2 id="chart-h">Popularity against margin</h2>
+        <p class="hint">Right sells more. Higher keeps more per plate. The split lines are the menu averages.</p>
+        <svg class="chart" id="chart" viewBox="0 0 560 440" role="img"
+             aria-label="Scatter chart of dishes by popularity and margin, split into Stars, Plowhorses, Puzzles and Dogs"></svg>
+        <div class="legend">
+          <span>Stars: popular and profitable — protect them</span>
+          <span>Dogs: neither — rework or drop</span>
+        </div>
+      </div>
+      <div class="summary" aria-live="polite">
+        <b id="sumTitle">Reading the menu</b>
+        <p id="sumBody"></p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>MenuMargin — menu engineering for independent restaurants.</span>
+    <span>Websites from $350.</span>
+  </footer>
+</div>
+
+<script>
+const dishes = [
+  {name:"Charred leek soup",   price:9,  cost:2.1, units:96},
+  {name:"Smoked trout plate",  price:16, cost:6.4, units:58},
+  {name:"Buttermilk chicken",  price:19, cost:5.2, units:172},
+  {name:"Mushroom risotto",    price:18, cost:4.6, units:88},
+  {name:"Slow lamb shoulder",  price:26, cost:11.8, units:64},
+  {name:"Garden grain bowl",   price:14, cost:3.9, units:141},
+  {name:"Baked cod, brown butter", price:24, cost:10.5, units:47},
+  {name:"Sticky toffee pudding", price:10, cost:2.4, units:153}
+];
+const money = n => "$" + n.toFixed(2).replace(/\.00$/,"");
+const marginPct = d => (d.price - d.cost) / d.price * 100;
+const contribution = d => (d.price - d.cost) * d.units;
+
+function classify(d, avgUnits, avgMargin){
+  const pop = d.units >= avgUnits, prof = marginPct(d) >= avgMargin;
+  return pop && prof ? "Star" : pop ? "Plowhorse" : prof ? "Puzzle" : "Dog";
+}
+
+function renderDishes(){
+  document.getElementById("dishes").innerHTML = dishes.map((d,i)=>
+    '<div class="dish"><div class="top">'+
+      '<span class="name">'+d.name+'</span>'+
+      '<span class="figures"><b>'+Math.round(marginPct(d))+'% margin</b><br>'+
+        money(contribution(d))+' kept last week · '+d.units+' sold</span></div>'+
+    '<div class="sliders">'+
+      '<label>Menu price <span class="val" id="pv'+i+'">'+money(d.price)+'</span>'+
+        '<input type="range" min="6" max="34" step="0.5" value="'+d.price+'" data-i="'+i+'" data-k="price" aria-label="Price for '+d.name+'"></label>'+
+      '<label>Food cost per plate <span class="val" id="cv'+i+'">'+money(d.cost)+'</span>'+
+        '<input type="range" min="1" max="16" step="0.1" value="'+d.cost+'" data-i="'+i+'" data-k="cost" aria-label="Food cost for '+d.name+'"></label>'+
+    '</div></div>').join("");
+  document.querySelectorAll("input[type=range]").forEach(r=>{
+    r.addEventListener("input", ()=>{
+      const d = dishes[+r.dataset.i];
+      d[r.dataset.k] = parseFloat(r.value);
+      if (d.cost >= d.price) d.cost = Math.max(1, d.price - 0.5);
+      render(false);
+    });
+  });
+}
+
+function renderChart(){
+  const W=560,H=440,padL=52,padR=18,padT=34,padB=44;
+  const maxU = Math.max(...dishes.map(d=>d.units)) * 1.12;
+  const avgU = dishes.reduce((s,d)=>s+d.units,0)/dishes.length;
+  const avgM = dishes.reduce((s,d)=>s+marginPct(d),0)/dishes.length;
+  const x = u => padL + (u/maxU)*(W-padL-padR);
+  const y = m => H-padB - ((Math.max(38,Math.min(90,m))-38)/52)*(H-padT-padB);
+  const midX = x(avgU), midY = y(avgM);
+  let s = "";
+  s += '<rect x="'+padL+'" y="'+padT+'" width="'+(W-padL-padR)+'" height="'+(H-padT-padB)+'" fill="#14342B" rx="8"/>';
+  s += '<line x1="'+midX+'" y1="'+padT+'" x2="'+midX+'" y2="'+(H-padB)+'" stroke="#2E5A4C" stroke-width="2"/>';
+  s += '<line x1="'+padL+'" y1="'+midY+'" x2="'+(W-padR)+'" y2="'+midY+'" stroke="#2E5A4C" stroke-width="2"/>';
+  s += '<text class="quad-lab" x="'+(midX+12)+'" y="'+(padT+22)+'">Stars</text>';
+  s += '<text class="quad-sub" x="'+(midX+12)+'" y="'+(padT+38)+'">sell well, keep plenty</text>';
+  s += '<text class="quad-lab" x="'+(padL+12)+'" y="'+(padT+22)+'">Puzzles</text>';
+  s += '<text class="quad-sub" x="'+(padL+12)+'" y="'+(padT+38)+'">profitable, undersold</text>';
+  s += '<text class="quad-lab" x="'+(midX+12)+'" y="'+(H-padB-26)+'">Plowhorses</text>';
+  s += '<text class="quad-sub" x="'+(midX+12)+'" y="'+(H-padB-10)+'">popular, thin margin</text>';
+  s += '<text class="quad-lab" x="'+(padL+12)+'" y="'+(H-padB-26)+'">Dogs</text>';
+  s += '<text class="quad-sub" x="'+(padL+12)+'" y="'+(H-padB-10)+'">neither — rework or drop</text>';
+  s += '<text class="axis-lab" x="'+(W-padR)+'" y="'+(H-14)+'" text-anchor="end">units sold last week</text>';
+  s += '<text class="axis-lab" x="14" y="'+(padT-12)+'">margin %</text>';
+  dishes.forEach((d,i)=>{
+    const cls = classify(d,avgU,avgM)==="Dog" ? "dot dog" : "dot";
+    const short = d.name.split(",")[0].split(" ").slice(0,2).join(" ");
+    const px = x(d.units), flip = px > W-170;
+    const dy = (i%2===0) ? -13 : 19;
+    s += '<g class="'+cls+'" transform="translate('+px.toFixed(1)+','+y(marginPct(d)).toFixed(1)+')">'+
+         '<circle r="8"/><text x="'+(flip?-12:12)+'" y="'+dy+'"'+(flip?' text-anchor="end"':'')+'>'+short+'</text></g>';
+  });
+  document.getElementById("chart").innerHTML = s;
+  return {avgU, avgM};
+}
+
+function renderSummary(avgU, avgM){
+  const ranked = [...dishes].sort((a,b)=>contribution(b)-contribution(a));
+  const best = ranked[0], worst = ranked[ranked.length-1];
+  const dogs = dishes.filter(d=>classify(d,avgU,avgM)==="Dog");
+  const puzzles = dishes.filter(d=>classify(d,avgU,avgM)==="Puzzle");
+  let action;
+  if (dogs.length){
+    const d = dogs[0];
+    action = "Start with "+d.name.toLowerCase()+": it sold "+d.units+" plates at "+Math.round(marginPct(d))+
+      "% margin. Try a smaller portion, a cheaper cut, or take it off and give the slot to a Puzzle.";
+  } else if (puzzles.length){
+    const p = puzzles[0];
+    action = "No Dogs right now. Push "+p.name.toLowerCase()+" — it keeps "+Math.round(marginPct(p))+
+      "% but only sold "+p.units+" plates. Move it up the menu or have servers name it first.";
+  } else {
+    action = "No Dogs and no Puzzles — the menu is balanced. Small price rises on Stars are the safest next test.";
+  }
+  document.getElementById("sumTitle").textContent =
+    "Best earner: "+best.name+" ("+money(contribution(best))+" kept). Weakest: "+worst.name+" ("+money(contribution(worst))+").";
+  document.getElementById("sumBody").textContent = action;
+}
+
+function render(rebuildSliders){
+  if (rebuildSliders) renderDishes();
+  else {
+    dishes.forEach((d,i)=>{
+      document.getElementById("pv"+i).textContent = money(d.price);
+      document.getElementById("cv"+i).textContent = money(d.cost);
+    });
+    // Refresh the figures line without rebuilding sliders mid-drag.
+    document.querySelectorAll(".dish .figures").forEach((el,i)=>{
+      const d = dishes[i];
+      el.innerHTML = "<b>"+Math.round(marginPct(d))+"% margin</b><br>"+
+        money(contribution(d))+" kept last week · "+d.units+" sold";
+    });
+  }
+  const {avgU, avgM} = renderChart();
+  renderSummary(avgU, avgM);
+}
+render(true);
+</script>
+</body>
+</html>
